@@ -2,22 +2,17 @@
     :component="$getFieldWrapperView()"
     :field="$field"
 >
-    <x-filament::input.wrapper
-        @class([
-            "guava-fi-cl-cluster",
-            ...$field->getResponsiveClasses(),
-        ])
-    >
-        {{ $getChildComponentContainer() }}
-    </x-filament::input.wrapper>
+    <div role="group" class="fi-sc-fused-group guava-fi-cl-cluster">
+        {{ $getChildSchema() }}
+    </div>
 
     <div class="flex flex-col">
         @foreach($field->getChildComponents() as $child)
-            @if ($childStatePath = $child->getStatePath())
+            @if ($child instanceof \Filament\Schemas\Components\Component && ($childStatePath = $child->getStatePath()))
                 @if($errors->has($childStatePath) )
-                    <x-filament-forms::field-wrapper.error-message>
+                    <p class="fi-fo-field-wrp-error-message" role="alert">
                         {{ $errors->first($childStatePath) }}
-                    </x-filament-forms::field-wrapper.error-message>
+                    </p>
                 @endif
             @endif
         @endforeach

@@ -28,7 +28,8 @@ While our plugin is available for all to use, if you are utilizing it for commer
 You can install the package via composer:
 
 ```bash
-composer require guava/filament-clusters
+composer config repositories.filament-clusters vcs https://github.com/kucharskill/filament-clusters
+composer require guava/filament-clusters:dev-filament-4
 ```
 
 ## Usage

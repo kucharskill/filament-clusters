@@ -2,14 +2,20 @@
 
 namespace Guava\FilamentClusters\Forms;
 
-use Filament\Forms\Components\Component;
+use Closure;
 use Filament\Forms\Components\Concerns\CanBeAutofocused;
 use Filament\Forms\Components\Concerns\CanBeMarkedAsRequired;
 use Filament\Forms\Components\Concerns\CanBeValidated;
 use Filament\Forms\Components\Concerns\HasHelperText;
 use Filament\Forms\Components\Concerns\HasHint;
-use Filament\Forms\Components\Concerns\HasName;
 use Filament\Forms\Components\Field;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Concerns\HasLabel;
+use Filament\Schemas\Components\Concerns\HasName;
+use Filament\Schemas\Components\FusedGroup;
+use Filament\Schemas\Components\Icon;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
 
 class Cluster extends Component
@@ -20,16 +26,44 @@ class Cluster extends Component
     use Concerns\HasExtraFieldWrapperAttributes;
     use HasHelperText;
     use HasHint;
+    use HasLabel;
     use HasName;
-
-    public function __construct(string $name)
-    {
-        $this->name = $name;
-    }
 
     protected string $viewIdentifier = 'field';
 
     protected string $view = 'filament-clusters::cluster';
+
+    // The Filament 4 field wrapper reads these standard schema slots.
+    public const ABOVE_LABEL_SCHEMA_KEY = FusedGroup::ABOVE_LABEL_SCHEMA_KEY;
+    public const BELOW_LABEL_SCHEMA_KEY = FusedGroup::BELOW_LABEL_SCHEMA_KEY;
+    public const BEFORE_LABEL_SCHEMA_KEY = FusedGroup::BEFORE_LABEL_SCHEMA_KEY;
+    public const AFTER_LABEL_SCHEMA_KEY = FusedGroup::AFTER_LABEL_SCHEMA_KEY;
+    public const ABOVE_CONTENT_SCHEMA_KEY = FusedGroup::ABOVE_CONTENT_SCHEMA_KEY;
+    public const BELOW_CONTENT_SCHEMA_KEY = FusedGroup::BELOW_CONTENT_SCHEMA_KEY;
+    public const BEFORE_CONTENT_SCHEMA_KEY = FusedGroup::BEFORE_CONTENT_SCHEMA_KEY;
+    public const AFTER_CONTENT_SCHEMA_KEY = FusedGroup::AFTER_CONTENT_SCHEMA_KEY;
+    public const ABOVE_ERROR_MESSAGE_SCHEMA_KEY = FusedGroup::ABOVE_ERROR_MESSAGE_SCHEMA_KEY;
+    public const BELOW_ERROR_MESSAGE_SCHEMA_KEY = FusedGroup::BELOW_ERROR_MESSAGE_SCHEMA_KEY;
+
+    public function __construct(string $name)
+    {
+        $this->name($name);
+    }
+
+    public function shouldRenderRequiredMarkDescription(): bool
+    {
+        return true;
+    }
+
+    public function columns(array | int | string | Closure | null $columns = 2): static
+    {
+        return parent::columns(is_string($columns) ? ['lg' => $columns] : $columns);
+    }
+
+    public function getColumnsConfig(): array
+    {
+        return $this->getAllColumns();
+    }
 
     public function getResponsiveClasses(): array
     {
@@ -51,38 +85,48 @@ class Cluster extends Component
         ];
     }
 
-    public function getChildComponents(): array
+    public static function make(array | Closure $schema = []): static
     {
-        return Arr::map(
-            parent::getChildComponents(),
-            function (Component $component) {
-                return $component
-                    ->fieldWrapperView('filament-clusters::field-wrapper')
-                ;
-            }
-        );
+        $component = app(static::class, ['name' => 'cluster'])
+            ->schema($schema)
+            ->columns(is_array($schema) ? count($schema) : fn (Cluster $component): int => count($component->getChildComponents()))
+            ->required(fn (Cluster $component): bool => Arr::first(
+                $component->getChildComponents(),
+                fn ($child): bool => $child instanceof Field && $child->isRequired(),
+            ) !== null);
+
+        return $component->configure();
     }
 
-    public static function make(array $schema = []): static
+    protected function setUp(): void
     {
-        $component = app(static::class, [
-            'name' => 'cluster',
-        ])
-            ->when(
-                ! empty($schema),
-                fn (Component $component) => $component->schema($schema)
-            )
-            ->required(
-                fn (Cluster $component) => Arr::first(
-                    $component->getChildComponents(),
-                    fn (Component $component) => $component instanceof Field && $component->isRequired()
-                ) !== null
-            )
-        ;
+        parent::setUp();
 
-        return $component
-            ->columns(count($component->getChildComponents()))
-            ->configure()
-        ;
+        $this->gap(false);
+
+        $this->childComponents(function (Cluster $component): array {
+            $hint = $component->getHint();
+            $icon = $component->getHintIcon();
+            $color = $component->getHintColor();
+
+            return [
+                ...filled($hint) ? [Text::make($hint)->color($color)] : [],
+                ...filled($icon) ? [Icon::make($icon)->color($color)->tooltip($component->getHintIconTooltip())] : [],
+                ...$component->getHintActions(),
+            ];
+        }, static::AFTER_LABEL_SCHEMA_KEY);
+    }
+
+    protected function configureChildSchema(Schema $schema, string $key): Schema
+    {
+        if ($key === 'default') {
+            $schema->fieldWrapperView('filament-forms::plain-field-wrapper');
+        }
+
+        if ($key === static::AFTER_LABEL_SCHEMA_KEY) {
+            $schema->inline()->embeddedInParentComponent();
+        }
+
+        return parent::configureChildSchema($schema, $key);
     }
 }
